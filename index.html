@@ -156,8 +156,13 @@ a.card p{font-size:15px;margin:4px 0 8px;opacity:.9}
 .btn{background:none;border:1px solid var(--cyan);color:var(--cyan);font:inherit;font-size:13px;padding:3px 12px;cursor:pointer;transform:skewX(-10deg);letter-spacing:.2em;text-transform:uppercase;flex:none}
 .btn:hover{background:var(--cyan);color:var(--ink)}
 .scan{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 1px,transparent 1px 3px);pointer-events:none;mix-blend-mode:multiply;z-index:9}
-#gate{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,#0a2a7a 0,var(--bg) 70%);cursor:pointer;transition:opacity .7s,visibility .7s;text-align:center;padding:20px;border:0;color:var(--ice);font:inherit}
+#gate{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(circle at 50% 45%,#0a2a7a 0,var(--bg) 70%);cursor:pointer;transition:opacity .7s,visibility .7s;text-align:center;padding:20px;border:0;color:var(--ice);font:inherit}
 #gate.out{opacity:0;visibility:hidden}
+.clk{display:block;width:150px;height:150px;border-radius:50%;border:3px solid var(--cyan);position:relative;box-shadow:0 0 40px rgba(127,232,255,.5),inset 0 0 30px rgba(26,102,255,.4)}
+.clk::before,.clk::after{content:"";position:absolute;left:50%;top:50%;width:3px;background:var(--ice);transform-origin:bottom center;border-radius:2px}
+.clk::before{height:58px;margin-top:-58px;animation:spin 3s linear infinite}
+.clk::after{height:40px;margin-top:-40px;animation:spin 36s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 #gate span{font-size:clamp(16px,3vw,20px);letter-spacing:.08em;color:var(--ice)}
 @keyframes blink{50%{opacity:.45}}
 .wipe{position:fixed;inset:0;z-index:30;background:var(--cyan);transform:translateX(-101%);pointer-events:none}
@@ -177,7 +182,7 @@ a.card p{font-size:15px;margin:4px 0 8px;opacity:.9}
 </style>
 </head>
 <body>
-<button id="gate" type="button" aria-label="Appuyer sur Entrée pour commencer"><span>Appuyer sur Entrée</span></button>
+<button id="gate" type="button" aria-label="Appuyer sur Entrée pour commencer"><span class="clk" aria-hidden="true"></span><span>Appuyer sur Entrée</span></button>
 <div class="wipe" id="wipe"></div>
 <div id="app">
   <div class="shard a"></div><div class="shard b"></div><div id="ring"></div>

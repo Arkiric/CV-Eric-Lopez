@@ -208,7 +208,7 @@ body.reduce-motion #ring animateTransform{display:none}
 </style>
 </head>
 <body>
-<button id="gate" type="button" autofocus aria-label="Souhaites-tu activer le narrateur vocal ? Flèche gauche pour non, flèche droite pour oui. Appuie sur Entrée pour commencer."><span class="clk" aria-hidden="true"></span><span class="gate-prompt">Souhaites-tu activer le narrateur vocal ?</span><span class="gate-help">← Flèche gauche : non · Flèche droite : oui →</span><span id="gate-selection" class="gate-selection">Narrateur : non</span><span id="gate-status" class="gate-status" role="status" aria-live="polite"></span><span class="gate-start">Entrée : commencer</span></button>
+<button id="gate" type="button" autofocus aria-label="Pour choisir, flèche gauche : narrateur non. Flèche droite : narrateur oui. Puis Entrée pour commencer."><span class="clk" aria-hidden="true"></span><span class="gate-prompt">Souhaites-tu activer le narrateur vocal ?</span><span class="gate-help">← Flèche gauche : non · Flèche droite : oui →</span><span id="gate-selection" class="gate-selection">Narrateur : non</span><span id="gate-status" class="gate-status" role="alert" aria-live="assertive"></span><span class="gate-start">Entrée : commencer</span></button>
 <div class="wipe" id="wipe"></div>
 <div id="app">
   <div class="shard a"></div><div class="shard b"></div><div id="ring"></div>
@@ -259,8 +259,19 @@ const DESC={profil:"Qui je suis, ma formation et mon objectif.",competences:"Mes
 let sel=0,cur=null,started=false,muted=false,AC=null,master=null,musicGain=null,musicVolume=.65,pad=null;
 const speechAvailable=typeof window.speechSynthesis!=='undefined'&&typeof window.SpeechSynthesisUtterance!=='undefined';
 const accessibility={narrator:false,contrast:false,reduceMotion:window.matchMedia('(prefers-reduced-motion: reduce)').matches,largeText:false};
-let gatePromptTimer=0;
+let gatePromptTimer=0,gatePromptSpoken=false;
 function speak(text,force){if((!accessibility.narrator&&!force)||!speechAvailable)return;window.speechSynthesis.cancel();const utterance=new window.SpeechSynthesisUtterance(String(text));utterance.lang='fr-FR';window.speechSynthesis.speak(utterance)}
+function announceGatePrompt(){
+  gatePromptTimer=0;
+  if(started||gatePromptSpoken||document.visibilityState==='hidden')return;
+  gatePromptSpoken=true;
+  speak('Pour choisir, appuie sur la flèche gauche pour refuser le narrateur, ou sur la flèche droite pour l’activer. Appuie ensuite sur Entrée pour commencer.',true);
+}
+function scheduleGatePrompt(){
+  clearTimeout(gatePromptTimer);
+  if(!started&&!gatePromptSpoken)gatePromptTimer=setTimeout(announceGatePrompt,800);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')scheduleGatePrompt()});
 function applyAccessibility(){document.body.classList.toggle('high-contrast',accessibility.contrast);document.body.classList.toggle('reduce-motion',accessibility.reduceMotion);document.body.classList.toggle('large-text',accessibility.largeText)}
 applyAccessibility();
 // ---- Audio (100% synthétisé) ----
@@ -309,6 +320,7 @@ $('mute').onclick=e=>{e.stopPropagation();muted=!muted;e.target.textContent=mute
 $('music-volume').addEventListener('input',e=>{musicVolume=Number(e.target.value)/100;$('music-value').textContent=e.target.value+'%';if(musicGain)musicGain.gain.setTargetAtTime(musicVolume,AC.currentTime,.02)});
 function chooseNarrator(enabled){
   clearTimeout(gatePromptTimer);gatePromptTimer=0;
+  gatePromptSpoken=true;
   if(!speechAvailable){accessibility.narrator=false;$('gate-selection').textContent='Narrateur indisponible';$('gate-status').textContent='La synthèse vocale n’est pas disponible dans ce navigateur.';return}
   accessibility.narrator=enabled;
   $('gate-selection').textContent='Narrateur : '+(enabled?'oui':'non');
@@ -317,10 +329,10 @@ function chooseNarrator(enabled){
   if(!enabled)window.speechSynthesis.cancel();
   speak(message,true);
 }
-function startExperience(){if(started)return;clearTimeout(gatePromptTimer);gatePromptTimer=0;started=true;ac();sfx.enter();startPad();$('gate').classList.add('out');if(accessibility.narrator)speak('Narrateur activé. Menu principal.');else if(speechAvailable)window.speechSynthesis.cancel();setTimeout(()=>items[sel].focus(),700)}
+function startExperience(){if(started)return;clearTimeout(gatePromptTimer);gatePromptTimer=0;gatePromptSpoken=true;started=true;ac();sfx.enter();startPad();$('gate').classList.add('out');if(accessibility.narrator)speak('Narrateur activé. Menu principal.');else if(speechAvailable)window.speechSynthesis.cancel();setTimeout(()=>items[sel].focus(),700)}
 $('gate').addEventListener('click',startExperience);
-if(speechAvailable)gatePromptTimer=setTimeout(()=>{gatePromptTimer=0;speak('Souhaites-tu activer le narrateur vocal ? Appuie sur la flèche gauche pour non, ou la flèche droite pour oui. Ensuite, appuie sur Entrée pour commencer.',true)},250);
-else $('gate-status').textContent='La synthèse vocale n’est pas disponible dans ce navigateur.';
+if(speechAvailable)scheduleGatePrompt();
+else $('gate-status').textContent='Narrateur vocal indisponible. Utilise les flèches gauche ou droite, puis Entrée. Un lecteur d’écran peut lire ces consignes.';
 
 
 $('nom').textContent=ME.nom;$('titre').textContent=ME.titre;$('hero').innerHTML=AVATAR;

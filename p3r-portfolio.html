@@ -187,6 +187,9 @@ body.reduce-motion #ring animateTransform{display:none}
 .clk::after{height:40px;margin-top:-40px;animation:spin 36s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 #gate span{font-size:clamp(16px,3vw,20px);letter-spacing:.08em;color:var(--ice)}
+#gate .gate-help,#gate .gate-selection,#gate .gate-status,#gate .gate-start{font-size:14px;letter-spacing:.04em}
+#gate .gate-selection{color:var(--cyan)}
+#gate .gate-status{min-height:1.2em;max-width:32em}
 @keyframes blink{50%{opacity:.45}}
 .wipe{position:fixed;inset:0;z-index:30;background:var(--cyan);transform:translateX(-101%);pointer-events:none}
 .wipe.run{animation:wipe .6s cubic-bezier(.7,0,.3,1) forwards}
@@ -205,7 +208,7 @@ body.reduce-motion #ring animateTransform{display:none}
 </style>
 </head>
 <body>
-<button id="gate" type="button" aria-label="Appuyer sur Entrée pour commencer"><span class="clk" aria-hidden="true"></span><span>Appuyer sur Entrée</span></button>
+<button id="gate" type="button" autofocus aria-label="Souhaites-tu activer le narrateur vocal ? Flèche gauche pour non, flèche droite pour oui. Appuie sur Entrée pour commencer."><span class="clk" aria-hidden="true"></span><span class="gate-prompt">Souhaites-tu activer le narrateur vocal ?</span><span class="gate-help">← Flèche gauche : non · Flèche droite : oui →</span><span id="gate-selection" class="gate-selection">Narrateur : non</span><span id="gate-status" class="gate-status" role="status" aria-live="polite"></span><span class="gate-start">Entrée : commencer</span></button>
 <div class="wipe" id="wipe"></div>
 <div id="app">
   <div class="shard a"></div><div class="shard b"></div><div id="ring"></div>
@@ -256,7 +259,8 @@ const DESC={profil:"Qui je suis, ma formation et mon objectif.",competences:"Mes
 let sel=0,cur=null,started=false,muted=false,AC=null,master=null,musicGain=null,musicVolume=.65,pad=null;
 const speechAvailable=typeof window.speechSynthesis!=='undefined'&&typeof window.SpeechSynthesisUtterance!=='undefined';
 const accessibility={narrator:false,contrast:false,reduceMotion:window.matchMedia('(prefers-reduced-motion: reduce)').matches,largeText:false};
-function speak(text){if(!accessibility.narrator||!speechAvailable)return;window.speechSynthesis.cancel();const utterance=new window.SpeechSynthesisUtterance(String(text));utterance.lang='fr-FR';window.speechSynthesis.speak(utterance)}
+let gatePromptTimer=0;
+function speak(text,force){if((!accessibility.narrator&&!force)||!speechAvailable)return;window.speechSynthesis.cancel();const utterance=new window.SpeechSynthesisUtterance(String(text));utterance.lang='fr-FR';window.speechSynthesis.speak(utterance)}
 function applyAccessibility(){document.body.classList.toggle('high-contrast',accessibility.contrast);document.body.classList.toggle('reduce-motion',accessibility.reduceMotion);document.body.classList.toggle('large-text',accessibility.largeText)}
 applyAccessibility();
 // ---- Audio (100% synthétisé) ----
@@ -303,8 +307,20 @@ function startPad(){
 }
 $('mute').onclick=e=>{e.stopPropagation();muted=!muted;e.target.textContent=muted?'♪ OFF':'♪ ON';if(master)master.gain.value=muted?0:.8;if(!muted&&AC)sfx.hover()};
 $('music-volume').addEventListener('input',e=>{musicVolume=Number(e.target.value)/100;$('music-value').textContent=e.target.value+'%';if(musicGain)musicGain.gain.setTargetAtTime(musicVolume,AC.currentTime,.02)});
-function startExperience(){if(started)return;started=true;ac();sfx.enter();startPad();$('gate').classList.add('out');setTimeout(()=>items[sel].focus(),700)}
+function chooseNarrator(enabled){
+  clearTimeout(gatePromptTimer);gatePromptTimer=0;
+  if(!speechAvailable){accessibility.narrator=false;$('gate-selection').textContent='Narrateur indisponible';$('gate-status').textContent='La synthèse vocale n’est pas disponible dans ce navigateur.';return}
+  accessibility.narrator=enabled;
+  $('gate-selection').textContent='Narrateur : '+(enabled?'oui':'non');
+  const message=enabled?'Narrateur activé. Appuie sur Entrée pour commencer.':'Narrateur désactivé. Appuie sur Entrée pour commencer.';
+  $('gate-status').textContent=message;
+  if(!enabled)window.speechSynthesis.cancel();
+  speak(message,true);
+}
+function startExperience(){if(started)return;clearTimeout(gatePromptTimer);gatePromptTimer=0;started=true;ac();sfx.enter();startPad();$('gate').classList.add('out');if(accessibility.narrator)speak('Narrateur activé. Menu principal.');else if(speechAvailable)window.speechSynthesis.cancel();setTimeout(()=>items[sel].focus(),700)}
 $('gate').addEventListener('click',startExperience);
+if(speechAvailable)gatePromptTimer=setTimeout(()=>{gatePromptTimer=0;speak('Souhaites-tu activer le narrateur vocal ? Appuie sur la flèche gauche pour non, ou la flèche droite pour oui. Ensuite, appuie sur Entrée pour commencer.',true)},250);
+else $('gate-status').textContent='La synthèse vocale n’est pas disponible dans ce navigateur.';
 
 
 $('nom').textContent=ME.nom;$('titre').textContent=ME.titre;$('hero').innerHTML=AVATAR;
@@ -404,7 +420,7 @@ function closeSec(){if(cur===null)return;trainStop();skillKey=null;sfx.back();$(
 $('back').onclick=closeSec;
 document.addEventListener('keydown',e=>{
   if(e.target===$('music-volume'))return;
-  if(!started){if(e.key==='Enter'){e.preventDefault();startExperience()}return}
+  if(!started){if(e.key==='ArrowLeft'){e.preventDefault();chooseNarrator(false)}else if(e.key==='ArrowRight'){e.preventDefault();chooseNarrator(true)}else if(e.key==='Enter'){e.preventDefault();startExperience()}return}
   if(cur!==null){if(e.key==='Escape'||e.key==='Backspace'){e.preventDefault();closeSec()}else if(trainKey)trainKey(e);else if(skillKey)skillKey(e);return}
   if(e.key==='ArrowDown'){e.preventDefault();select((sel+1)%items.length,false,true)}
   else if(e.key==='ArrowUp'){e.preventDefault();select((sel-1+items.length)%items.length,false,true)}
